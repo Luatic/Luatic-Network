@@ -55,17 +55,17 @@ end
 
 --// Cloudy White & Obsidian Black Theme
 Airflow.Theme = {
-	Background   = Color3.fromRGB(12, 12, 14),
-	Surface      = Color3.fromRGB(18, 18, 21),
-	Surface2     = Color3.fromRGB(22, 22, 26),
-	Surface3     = Color3.fromRGB(36, 36, 42),
-	SurfaceHover = Color3.fromRGB(32, 32, 38),
-	Stroke       = Color3.fromRGB(42, 42, 50),
-	StrokeHover  = Color3.fromRGB(130, 134, 146),
+	Background   = Color3.fromRGB(13, 13, 16),
+	Surface      = Color3.fromRGB(20, 20, 24),
+	Surface2     = Color3.fromRGB(25, 25, 30),
+	Surface3     = Color3.fromRGB(40, 40, 48),
+	SurfaceHover = Color3.fromRGB(34, 34, 42),
+	Stroke       = Color3.fromRGB(48, 48, 58),
+	StrokeHover  = Color3.fromRGB(138, 142, 156),
 	Accent       = Color3.fromRGB(242, 244, 248),
 	AccentDark   = Color3.fromRGB(12, 12, 14),
 	Text         = Color3.fromRGB(244, 245, 248),
-	Muted        = Color3.fromRGB(142, 145, 156),
+	Muted        = Color3.fromRGB(150, 154, 166),
 	Warning      = Color3.fromRGB(224, 186, 130),
 	Success      = Color3.fromRGB(178, 216, 192),
 	Error        = Color3.fromRGB(220, 140, 144),
@@ -321,13 +321,27 @@ local function addCloudGlow(parent, size, pos, trans, rot)
 	return img
 end
 
---// Subtle cloudy surface gradient for containers
-local function addSurfaceGradient(parent, topColor, bottomColor, rot)
-	return create("UIGradient", {
-		Color = ColorSequence.new(topColor, bottomColor),
-		Rotation = rot or 135,
+--// Dedicated background gradient frame (safe inside CanvasGroup)
+local function addBackdropGradient(parent, topColor, midColor, bottomColor, rot, rad)
+	local bg = create("Frame", {
+		Name = "BackdropGradient",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		ZIndex = 0,
 		Parent = parent,
 	})
+	corner(bg, rad or UDim.new(0, 10))
+	create("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, topColor),
+			ColorSequenceKeypoint.new(0.45, midColor),
+			ColorSequenceKeypoint.new(1, bottomColor),
+		}),
+		Rotation = rot or 135,
+		Parent = bg,
+	})
+	return bg
 end
 
 local function addTopHighlight(parent)
@@ -335,9 +349,9 @@ local function addTopHighlight(parent)
 		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.91,
+		BackgroundTransparency = 0.88,
 		BorderSizePixel = 0,
-		ZIndex = 0,
+		ZIndex = 1,
 		Parent = parent,
 	})
 end
@@ -2164,17 +2178,17 @@ function Airflow:Window(opts)
 	local body = create("CanvasGroup", {
 		Name = "Body",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Parent = root,
 	})
 	win.Body = body
 	corner(body, UDim.new(0, 10))
 	win.BodyStroke = stroke(body, Theme.Stroke)
-	addSurfaceGradient(body, Color3.fromRGB(24, 24, 29), Color3.fromRGB(10, 10, 12), 135)
+	addBackdropGradient(body, Color3.fromRGB(30, 32, 38), Color3.fromRGB(16, 16, 20), Color3.fromRGB(10, 10, 12), 135, UDim.new(0, 10))
 	addTopHighlight(body)
 	addCloudGlow(body, UDim2.fromOffset(520, 200), UDim2.new(0.5, 0, 1, 12), 0.90, 270)
-	addCloudGlow(body, UDim2.fromOffset(220, 120), UDim2.new(0, 20, 0, 20), 0.92, 135)
+	addCloudGlow(body, UDim2.fromOffset(220, 120), UDim2.new(0, 20, 0, 20), 0.90, 135)
 	addCloudGlow(body, UDim2.fromOffset(520, 240), UDim2.new(1, -14, 0, 10), 0.91, 90)
 
 	local sidebar = create("Frame", {
@@ -2296,7 +2310,7 @@ function Airflow:Window(opts)
 	keyChip:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeHint)
 	task.defer(placeHint)
 
-	local content = create("CanvasGroup" == "Frame" and "Frame" or "Frame", {
+	local content = create("Frame", {
 		Name = "Content",
 		Position = UDim2.fromOffset(175, 0),
 		Size = UDim2.new(1, -175, 1, 0),
@@ -2516,7 +2530,7 @@ function WindowClass:_revealCards(tab, baseDelay)
 	tab._revealed = true
 	local idx = 0
 	for _, ch in ipairs(tab.List:GetChildren()) do
-		if ch:IsA("GuiObject") then
+		if ch:IsA("GuiObject") and not ch:GetAttribute("NoReveal") then
 			revealItem(ch, (baseDelay or 0) + idx * 0.035)
 			idx += 1
 		end
@@ -2562,13 +2576,13 @@ function WindowClass:_showLoader(opts)
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 16),
 		Size = UDim2.fromOffset(300, 132),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		ZIndex = 10,
 		Parent = gui,
 	})
-	addSurfaceGradient(card, Color3.fromRGB(24, 24, 29), Color3.fromRGB(10, 10, 12), 135)
+	addBackdropGradient(card, Color3.fromRGB(30, 32, 38), Color3.fromRGB(16, 16, 20), Color3.fromRGB(10, 10, 12), 135, UDim.new(0, 12))
 	local cardCorner = corner(card, UDim.new(0, 12))
 	local cardStroke = stroke(card, Theme.Stroke, 1)
 	addTopHighlight(card)
@@ -3220,6 +3234,7 @@ function WindowClass:_buildHomeTab(cfg)
 			LayoutOrder = homeTab:_nextOrder(),
 			Parent = homeTab.List,
 		})
+		pf:SetAttribute("NoReveal", true)
 		create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = pf })
 		table.insert(pageFrames, pf)
 
@@ -3770,12 +3785,12 @@ function WindowClass:Notify(opts)
 	local card = create("CanvasGroup", {
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		Parent = slider,
 	})
-	addSurfaceGradient(card, Color3.fromRGB(24, 24, 29), Color3.fromRGB(12, 12, 15), 135)
+	addBackdropGradient(card, Color3.fromRGB(30, 32, 38), Color3.fromRGB(16, 16, 20), Color3.fromRGB(11, 11, 14), 135, UDim.new(0, 10))
 	corner(card, UDim.new(0, 10))
 	local cst = stroke(card, Theme.Stroke)
 	addTopHighlight(card)
@@ -3785,6 +3800,7 @@ function WindowClass:Notify(opts)
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
+		ZIndex = 2,
 		Parent = card,
 	})
 	padding(inner, 16, 16, 14, 22)
@@ -3853,6 +3869,7 @@ function WindowClass:Notify(opts)
 		Size = UDim2.new(1, -32, 0, 2),
 		BackgroundColor3 = Theme.Surface3,
 		BorderSizePixel = 0,
+		ZIndex = 2,
 		Parent = card,
 	})
 	corner(barTrack, UDim.new(1, 0))
