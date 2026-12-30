@@ -945,8 +945,7 @@ function TabClass:Slider(opts)
 
 	local box = create("TextBox", {
 		Position = UDim2.fromOffset(9, 0),
-		Size = UDim2.new(0, 0, 1, 0),
-		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.new(1, -18, 1, 0),
 		BackgroundTransparency = 1,
 		Text = "",
 		TextColor3 = Theme.Text,
@@ -954,12 +953,14 @@ function TabClass:Slider(opts)
 		FontFace = Fonts.Medium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ClearTextOnFocus = false,
+		ClipsDescendants = true,
 		Visible = false,
 		Parent = chip,
 	})
-	create("UISizeConstraint", { MinSize = Vector2.new(14, 0), Parent = box })
 
 	local suffixLbl = label({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 0),
 		Size = UDim2.new(0, 0, 1, 0),
 		AutomaticSize = Enum.AutomaticSize.X,
 		Text = suffix,
@@ -980,10 +981,11 @@ function TabClass:Slider(opts)
 	local editing = false
 
 	local function resizeChip(instant)
+		local sufW = (suffix ~= "" and suffixLbl.TextBounds.X + 4) or 0
+		box.Size = UDim2.new(1, -(18 + sufW), 1, 0)
 		local w
 		if editing then
-			w = 9 + box.AbsoluteSize.X / self.Window.Scale.Scale + suffixLbl.TextBounds.X + 9
-			suffixLbl.Position = UDim2.fromOffset(9 + box.AbsoluteSize.X / self.Window.Scale.Scale, 0)
+			w = 18 + box.TextBounds.X + sufW
 		else
 			w = valLbl.TextBounds.X + 18
 		end
@@ -994,6 +996,13 @@ function TabClass:Slider(opts)
 			tween(chip, { Size = UDim2.fromOffset(w, 24) }, 0.2)
 		end
 	end
+
+	valLbl:GetPropertyChangedSignal("TextBounds"):Connect(function()
+		if not editing then resizeChip(false) end
+	end)
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		if editing then resizeChip(false) end
+	end)
 
 	valLbl:GetPropertyChangedSignal("TextBounds"):Connect(function()
 		if not editing then resizeChip(false) end
