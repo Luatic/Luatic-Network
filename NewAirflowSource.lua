@@ -854,20 +854,16 @@ function TabClass:Toggle(opts)
 	local handle = { Value = opts.Default == true }
 	local function render(anim)
 		local on = handle.Value
-		local dur = anim and 0.25 or 0
-		tween(track, { BackgroundColor3 = on and Theme.Accent or Theme.Surface3 }, dur)
-		tween(glow, { ImageTransparency = on and 0.8 or 1 }, dur)
+		local dur = anim and 0.2 or 0
+		tween(track, { BackgroundColor3 = on and Theme.Accent or Theme.Surface3 }, dur, Enum.EasingStyle.Quad)
+		tween(glow, { ImageTransparency = on and 0.8 or 1 }, dur, Enum.EasingStyle.Quad)
 		local trackW = IsTouch and 44 or 36
 		tween(knob, {
 			Position = on and UDim2.new(0, trackW - 3 - knobSize, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+		}, dur, Enum.EasingStyle.Quint)
+		tween(knob, {
 			BackgroundColor3 = on and Theme.AccentDark or Theme.Muted,
-		}, dur, Enum.EasingStyle.Back)
-		if anim then
-			tween(knob, { Size = UDim2.fromOffset(knobSize + 4, knobSize - 2) }, 0.08)
-			task.delay(0.08, function()
-				tween(knob, { Size = UDim2.fromOffset(knobSize, knobSize) }, 0.2, Enum.EasingStyle.Back)
-			end)
-		end
+		}, dur, Enum.EasingStyle.Quad)
 	end
 
 	function handle:Set(val, skipCb)
@@ -1449,7 +1445,7 @@ function TabClass:Input(opts)
 	local h = opts.Desc and RowDescHeight or RowHeight
 	local card, st = createCard(self, "Frame", h)
 	bindStrokeHover(card, st)
-	addCardText(card, opts.Name or "Input", opts.Desc, 160)
+	addCardText(card, opts.Name or "Input", opts.Desc, 260)
 
 	local wrap = create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -1457,6 +1453,7 @@ function TabClass:Input(opts)
 		Size = UDim2.fromOffset(170, 30),
 		BackgroundColor3 = Theme.Surface,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		Parent = card,
 	})
 	corner(wrap, UDim.new(0, 6))
@@ -1478,23 +1475,35 @@ function TabClass:Input(opts)
 		FontFace = Fonts.Regular,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ClearTextOnFocus = false,
-		TextTruncate = Enum.TextTruncate.AtEnd,
+		ClipsDescendants = true,
+		TextTruncate = Enum.TextTruncate.None,
 		Parent = wrap,
 	})
 
+	local function updateWidth(focused)
+		local extra = opts.Icon and 46 or 24
+		local minW = focused and 180 or 170
+		local targetW = math.clamp(box.TextBounds.X + extra, minW, 245)
+		tween(wrap, { Size = UDim2.fromOffset(targetW, 30) }, 0.18, Enum.EasingStyle.Quint)
+	end
+
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		updateWidth(box:IsFocused())
+	end)
 	box.Focused:Connect(function()
 		tween(wst, { Color = Theme.StrokeHover }, 0.15)
-		tween(wrap, { Size = UDim2.fromOffset(180, 30) }, 0.2)
+		updateWidth(true)
 	end)
 	box.FocusLost:Connect(function(enter)
 		tween(wst, { Color = Theme.Stroke }, 0.15)
-		tween(wrap, { Size = UDim2.fromOffset(170, 30) }, 0.2)
+		updateWidth(false)
 		if opts.Numeric and not tonumber(box.Text) then
 			box.Text = ""
 			return
 		end
 		safeCall(opts.Callback, box.Text, enter)
 	end)
+	task.defer(updateWidth, false)
 
 	local handle = {
 		Set = function(_, text) box.Text = tostring(text) end,
