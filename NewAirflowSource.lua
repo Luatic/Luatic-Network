@@ -3038,18 +3038,36 @@ function WindowClass:_buildHomeTab(cfg)
 	local pages = type(cfg.Pages) == "table" and cfg.Pages or {}
 	local pageFrames = {}
 	local pageButtons = {}
+	local currentPage = nil
 
 	local function selectPage(idx)
-		greetCard.Visible = (idx == 1)
-		for i, f in ipairs(pageFrames) do
-			f.Visible = (i == idx)
+		if currentPage == idx then return end
+		local prevIdx = currentPage
+		currentPage = idx
+
+		if prevIdx and pageFrames[prevIdx] then
+			local prev = pageFrames[prevIdx]
+			tween(prev, { GroupTransparency = 1 }, 0.16)
+			task.delay(0.16, function()
+				if currentPage ~= prevIdx then
+					prev.Visible = false
+				end
+			end)
 		end
+
+		local nextFrame = pageFrames[idx]
+		if nextFrame then
+			nextFrame.Visible = true
+			nextFrame.GroupTransparency = 1
+			tween(nextFrame, { GroupTransparency = 0 }, 0.28, Enum.EasingStyle.Quint)
+		end
+
 		for i, b in ipairs(pageButtons) do
 			local active = (i == idx)
-			tween(b.Btn, { BackgroundColor3 = active and Theme.Accent or Theme.Surface }, 0.15)
-			tween(b.Lbl, { TextColor3 = active and Theme.AccentDark or Theme.Muted }, 0.15)
+			tween(b.Btn, { BackgroundColor3 = active and Theme.Accent or Theme.Surface }, 0.18)
+			tween(b.Lbl, { TextColor3 = active and Theme.AccentDark or Theme.Muted }, 0.18)
 			if b.Icon then
-				tween(b.Icon, { ImageColor3 = active and Theme.AccentDark or Theme.Muted }, 0.15)
+				tween(b.Icon, { ImageColor3 = active and Theme.AccentDark or Theme.Muted }, 0.18)
 			end
 		end
 	end
@@ -3115,7 +3133,7 @@ function WindowClass:_buildHomeTab(cfg)
 	end
 
 	-- Page 1: System Info / Stats
-	local detailsFrame = create("Frame", {
+	local detailsFrame = create("CanvasGroup", {
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
@@ -3124,6 +3142,32 @@ function WindowClass:_buildHomeTab(cfg)
 	})
 	create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = detailsFrame })
 	table.insert(pageFrames, detailsFrame)
+
+local greetCard = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 68),
+		BackgroundColor3 = Theme.Surface2,
+		BorderSizePixel = 0,
+		LayoutOrder = 0,
+		Parent = detailsFrame,
+	})
+	corner(greetCard)
+	stroke(greetCard, Theme.Stroke)
+	padding(greetCard, 16, 16, 12, 12)
+	label({
+		Size = UDim2.new(1, 0, 0, 22),
+		Text = (cfg.Welcome or "Hello, ") .. LocalPlayer.DisplayName,
+		TextSize = 17,
+		Parent = greetCard,
+	})
+	label({
+		Position = UDim2.fromOffset(0, 24),
+		Size = UDim2.new(1, 0, 0, 16),
+		Text = cfg.Greeting or defaultGreeting(),
+		TextSize = 13,
+		FontFace = Fonts.Regular,
+		TextColor3 = Theme.Muted,
+		Parent = greetCard,
+	})
 
 	if cfg.Sections ~= false then
 		local sec = create("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = 1, Parent = detailsFrame })
@@ -3226,10 +3270,11 @@ function WindowClass:_buildHomeTab(cfg)
 
 	-- Extra Pages
 	for _, pg in ipairs(pages) do
-		local pf = create("Frame", {
+		local pf = create("CanvasGroup", {
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
+			GroupTransparency = 1,
 			Visible = false,
 			LayoutOrder = homeTab:_nextOrder(),
 			Parent = homeTab.List,
