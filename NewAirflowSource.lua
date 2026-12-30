@@ -502,15 +502,18 @@ local function bindStrokeHover(obj, st)
 end
 
 local KeyNames = {
-	[Enum.KeyCode.LeftControl]  = "LCtrl",
-	[Enum.KeyCode.RightControl] = "RCtrl",
-	[Enum.KeyCode.LeftShift]    = "LShift",
-	[Enum.KeyCode.RightShift]   = "RShift",
-	[Enum.KeyCode.LeftAlt]      = "LAlt",
-	[Enum.KeyCode.RightAlt]     = "RAlt",
-	[Enum.KeyCode.Return]       = "Enter",
-	[Enum.KeyCode.Escape]       = "Esc",
-	[Enum.KeyCode.Backspace]    = "Backspace",
+	[Enum.KeyCode.LeftControl]         = "LCtrl",
+	[Enum.KeyCode.RightControl]        = "RCtrl",
+	[Enum.KeyCode.LeftShift]           = "LShift",
+	[Enum.KeyCode.RightShift]          = "RShift",
+	[Enum.KeyCode.LeftAlt]             = "LAlt",
+	[Enum.KeyCode.RightAlt]            = "RAlt",
+	[Enum.KeyCode.Return]              = "Enter",
+	[Enum.KeyCode.Escape]              = "Esc",
+	[Enum.KeyCode.Backspace]           = "Backspace",
+	[Enum.UserInputType.MouseButton1]  = "LMB",
+	[Enum.UserInputType.MouseButton2]  = "RMB",
+	[Enum.UserInputType.MouseButton3]  = "MMB",
 }
 
 local function formatKey(kc)
@@ -1528,7 +1531,7 @@ end
 function TabClass:Keybind(opts)
 	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc", CurrentKeybind = "Default", Value = "Default" })
 	if type(opts.Default) == "string" then
-		opts.Default = Enum.KeyCode[opts.Default]
+		opts.Default = Enum.KeyCode[opts.Default] or Enum.UserInputType[opts.Default]
 	end
 	local h = opts.Desc and RowDescHeight or RowHeight
 	local card, st = createCard(self, "Frame", h)
@@ -1559,6 +1562,7 @@ function TabClass:Keybind(opts)
 	})
 
 	local handle = { Value = opts.Default, Listening = false }
+	local listenAt = 0
 	local function resizeChip(instant)
 		local w = math.max(lbl.TextBounds.X + 20, IsTouch and 44 or 36)
 		if instant then
@@ -1585,24 +1589,41 @@ function TabClass:Keybind(opts)
 
 	chip.MouseButton1Click:Connect(function()
 		handle.Listening = not handle.Listening
+		if handle.Listening then
+			listenAt = os.clock()
+		end
 		sync()
 	end)
 
+	local mouseBinds = {
+		[Enum.UserInputType.MouseButton1] = true,
+		[Enum.UserInputType.MouseButton2] = true,
+		[Enum.UserInputType.MouseButton3] = true,
+	}
+
 	local conn = UserInputService.InputBegan:Connect(function(inp, gp)
-		if inp.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		local isKey = inp.UserInputType == Enum.UserInputType.Keyboard
+		local isMouse = mouseBinds[inp.UserInputType] == true
+		if not isKey and not isMouse then return end
+
 		if handle.Listening then
-			self.Window._consumedKey = inp.KeyCode
+			if isMouse and (os.clock() - listenAt) < 0.12 then return end
+			local bound = isKey and inp.KeyCode or inp.UserInputType
+			self.Window._consumedKey = bound
 			self.Window._consumedAt = os.clock()
-			if inp.KeyCode == Enum.KeyCode.Escape then
+			if isKey and inp.KeyCode == Enum.KeyCode.Escape then
 				handle.Listening = false
 				sync()
 			else
-				handle:Set(inp.KeyCode)
+				handle:Set(bound)
 			end
 			return
 		end
-		if not gp and handle.Value ~= nil and inp.KeyCode == handle.Value then
-			safeCall(opts.Callback, inp.KeyCode)
+
+		if not gp and handle.Value ~= nil then
+			if (isKey and inp.KeyCode == handle.Value) or (isMouse and inp.UserInputType == handle.Value) then
+				safeCall(opts.Callback, handle.Value)
+			end
 		end
 	end)
 	table.insert(self.Window._connections, conn)
@@ -2933,7 +2954,7 @@ end
 local function applyFlag(h, data, skipCb)
 	local t, v = h._type, data.Value
 	if t == "Keybind" then
-		h:Set(v and Enum.KeyCode[v] or nil, skipCb)
+		h:Set(v and (Enum.KeyCode[v] or Enum.UserInputType[v]) or nil, skipCb)
 	elseif t == "ColorPicker" then
 		if type(v) == "table" then
 			h:Set(Color3.new(v[1], v[2], v[3]), skipCb)
