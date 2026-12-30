@@ -3172,20 +3172,40 @@ function WindowClass:_buildHomeTab(cfg)
 	stroke(greetCard, Theme.Stroke)
 	padding(greetCard, 16, 16, 12, 12)
 	label({
-		Size = UDim2.new(1, 0, 0, 22),
+		Size = UDim2.new(1, -56, 0, 22),
 		Text = (cfg.Welcome or "Hello, ") .. LocalPlayer.DisplayName,
 		TextSize = 17,
 		Parent = greetCard,
 	})
 	label({
 		Position = UDim2.fromOffset(0, 24),
-		Size = UDim2.new(1, 0, 0, 16),
+		Size = UDim2.new(1, -56, 0, 16),
 		Text = cfg.Greeting or defaultGreeting(),
 		TextSize = 13,
 		FontFace = Fonts.Regular,
 		TextColor3 = Theme.Muted,
 		Parent = greetCard,
 	})
+	local avatarImg = create("ImageLabel", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(44, 44),
+		BackgroundColor3 = Theme.Surface,
+		BorderSizePixel = 0,
+		Image = "",
+		ScaleType = Enum.ScaleType.Crop,
+		Parent = greetCard,
+	})
+	corner(avatarImg, UDim.new(1, 0))
+	stroke(avatarImg, Theme.Stroke)
+	task.spawn(function()
+		local ok, thumb = pcall(function()
+			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok and thumb and avatarImg.Parent then
+			avatarImg.Image = thumb
+		end
+	end)
 
 	if cfg.Sections ~= false then
 		local sec = create("Frame", { Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = 1, Parent = detailsFrame })
