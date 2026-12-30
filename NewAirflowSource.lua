@@ -3009,32 +3009,6 @@ function WindowClass:_buildHomeTab(cfg)
 		else return "Good night." end
 	end
 
-	local greetCard = create("Frame", {
-		Size = UDim2.new(1, 0, 0, 68),
-		BackgroundColor3 = Theme.Surface2,
-		BorderSizePixel = 0,
-		LayoutOrder = homeTab:_nextOrder(),
-		Parent = homeTab.List,
-	})
-	corner(greetCard)
-	stroke(greetCard, Theme.Stroke)
-	padding(greetCard, 16, 16, 12, 12)
-	label({
-		Size = UDim2.new(1, 0, 0, 22),
-		Text = (cfg.Welcome or "Hello, ") .. LocalPlayer.DisplayName,
-		TextSize = 17,
-		Parent = greetCard,
-	})
-	label({
-		Position = UDim2.fromOffset(0, 24),
-		Size = UDim2.new(1, 0, 0, 16),
-		Text = cfg.Greeting or defaultGreeting(),
-		TextSize = 13,
-		FontFace = Fonts.Regular,
-		TextColor3 = Theme.Muted,
-		Parent = greetCard,
-	})
-
 	local pages = type(cfg.Pages) == "table" and cfg.Pages or {}
 	local pageFrames = {}
 	local pageButtons = {}
@@ -3045,23 +3019,6 @@ function WindowClass:_buildHomeTab(cfg)
 		local prevIdx = currentPage
 		currentPage = idx
 
-		if prevIdx and pageFrames[prevIdx] then
-			local prev = pageFrames[prevIdx]
-			tween(prev, { GroupTransparency = 1 }, 0.16)
-			task.delay(0.16, function()
-				if currentPage ~= prevIdx then
-					prev.Visible = false
-				end
-			end)
-		end
-
-		local nextFrame = pageFrames[idx]
-		if nextFrame then
-			nextFrame.Visible = true
-			nextFrame.GroupTransparency = 1
-			tween(nextFrame, { GroupTransparency = 0 }, 0.28, Enum.EasingStyle.Quint)
-		end
-
 		for i, b in ipairs(pageButtons) do
 			local active = (i == idx)
 			tween(b.Btn, { BackgroundColor3 = active and Theme.Accent or Theme.Surface }, 0.18)
@@ -3070,15 +3027,38 @@ function WindowClass:_buildHomeTab(cfg)
 				tween(b.Icon, { ImageColor3 = active and Theme.AccentDark or Theme.Muted }, 0.18)
 			end
 		end
+
+		local function showNext()
+			if currentPage ~= idx then return end
+			local nf = pageFrames[idx]
+			if nf then
+				nf.Position = UDim2.fromOffset(0, 10)
+				nf.GroupTransparency = 1
+				nf.Visible = true
+				tween(nf, { GroupTransparency = 0, Position = UDim2.fromOffset(0, 0) }, 0.25, Enum.EasingStyle.Quint)
+			end
+		end
+
+		if prevIdx and pageFrames[prevIdx] then
+			local prev = pageFrames[prevIdx]
+			tween(prev, { GroupTransparency = 1, Position = UDim2.fromOffset(0, -6) }, 0.12)
+			task.delay(0.12, function()
+				prev.Visible = false
+				showNext()
+			end)
+		else
+			showNext()
+		end
 	end
 
 	if #pages > 0 then
 		local strip = create("Frame", {
-			Size = UDim2.new(1, 0, 0, 32),
+			Size = UDim2.new(1, 0, 0, 36),
 			BackgroundTransparency = 1,
 			LayoutOrder = homeTab:_nextOrder(),
 			Parent = homeTab.List,
 		})
+		padding(strip, 2, 2, 2, 2)
 		create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -3132,18 +3112,28 @@ function WindowClass:_buildHomeTab(cfg)
 		end
 	end
 
-	-- Page 1: System Info / Stats
-	local detailsFrame = create("CanvasGroup", {
+	--// Shared container so pages overlap at (0,0) and never jump
+	local pageContainer = create("Frame", {
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundTransparency = 1,
 		LayoutOrder = homeTab:_nextOrder(),
 		Parent = homeTab.List,
 	})
+
+	--// Page 1: Greeting + System Info / Stats
+	local detailsFrame = create("CanvasGroup", {
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		GroupTransparency = 0,
+		Parent = pageContainer,
+	})
+	padding(detailsFrame, 2, 2, 2, 2)
 	create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = detailsFrame })
 	table.insert(pageFrames, detailsFrame)
 
-local greetCard = create("Frame", {
+	local greetCard = create("Frame", {
 		Size = UDim2.new(1, 0, 0, 68),
 		BackgroundColor3 = Theme.Surface2,
 		BorderSizePixel = 0,
@@ -3205,7 +3195,6 @@ local greetCard = create("Frame", {
 	pcall(function() regionName = LocalizationService:GetCountryRegionForPlayerAsync(LocalPlayer) end)
 
 	local statGetters = {
-		FPS = function() return tostring(math.floor(1 / math.max(RunService.RenderStepped:Wait(), 0.001))) end,
 		Ping = function()
 			local ok, p = pcall(function() return math.floor(StatsService.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
 			return ok and (p .. " ms") or "0 ms"
@@ -3268,7 +3257,7 @@ local greetCard = create("Frame", {
 		end
 	end)
 
-	-- Extra Pages
+	--// Extra Pages
 	for _, pg in ipairs(pages) do
 		local pf = create("CanvasGroup", {
 			Size = UDim2.new(1, 0, 0, 0),
@@ -3276,10 +3265,9 @@ local greetCard = create("Frame", {
 			BackgroundTransparency = 1,
 			GroupTransparency = 1,
 			Visible = false,
-			LayoutOrder = homeTab:_nextOrder(),
-			Parent = homeTab.List,
+			Parent = pageContainer,
 		})
-		pf:SetAttribute("NoReveal", true)
+		padding(pf, 2, 2, 2, 2)
 		create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = pf })
 		table.insert(pageFrames, pf)
 
