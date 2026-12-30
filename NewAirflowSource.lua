@@ -815,7 +815,7 @@ function TabClass:Toggle(opts)
 	local h = opts.Desc and RowDescHeight or RowHeight
 	local card, st = createCard(self, "TextButton", h)
 	bindStrokeHover(card, st)
-	addCardText(card, opts.Name or "Toggle", opts.Desc, 56)
+	local titleLbl = addCardText(card, opts.Name or "Toggle", opts.Desc, 56)
 
 	local track = create("Frame", {
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -852,9 +852,12 @@ function TabClass:Toggle(opts)
 	})
 
 	local handle = { Value = opts.Default == true }
+	local dimTitle = Theme.Muted:Lerp(Theme.Text, 0.35)
 	local function render(anim)
 		local on = handle.Value
 		local dur = anim and 0.2 or 0
+		tween(card, { BackgroundColor3 = on and Theme.Surface2 or Theme.Surface }, dur, Enum.EasingStyle.Quad)
+		tween(titleLbl, { TextColor3 = on and Theme.Text or dimTitle }, dur, Enum.EasingStyle.Quad)
 		tween(track, { BackgroundColor3 = on and Theme.Accent or Theme.Surface3 }, dur, Enum.EasingStyle.Quad)
 		tween(glow, { ImageTransparency = on and 0.8 or 1 }, dur, Enum.EasingStyle.Quad)
 		local trackW = IsTouch and 44 or 36
@@ -984,7 +987,7 @@ function TabClass:Slider(opts)
 		else
 			w = valLbl.TextBounds.X + 18
 		end
-		w = math.max(w, 36)
+		w = math.clamp(w, 36, 130)
 		if instant then
 			chip.Size = UDim2.fromOffset(w, 24)
 		else
@@ -3067,6 +3070,13 @@ function WindowClass:_buildHomeTab(cfg)
 			LayoutOrder = homeTab:_nextOrder(),
 			Parent = homeTab.List,
 		})
+
+		strip.Parent = homeTab._page
+	strip.Position = UDim2.fromOffset(24, 70)
+	strip.Size = UDim2.new(1, -48, 0, 36)
+	homeTab.List.Position = UDim2.fromOffset(0, 110)
+	homeTab.List.Size = UDim2.new(1, 0, 1, -110)
+		
 		padding(strip, 2, 2, 2, 2)
 		create("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
