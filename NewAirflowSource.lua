@@ -2256,43 +2256,47 @@ end
 
 function TabClass:_ensureColumns()
 	if self._columnsWrap then return end
+
+	self.List.Visible = false
+	if self._emptyWrap then
+		self._emptyWrap.Visible = false
+	end
+
+	local topOff = self._topOff or 70
 	local wrap = create("Frame", {
 		Name = "ColumnsWrap",
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.fromOffset(22, topOff),
+		Size = UDim2.new(1, -40, 1, -topOff),
 		BackgroundTransparency = 1,
-		LayoutOrder = self:_nextOrder(),
-		Parent = self.List,
+		Parent = self._page,
 	})
-	local left = create("Frame", {
-		Name = "LeftColumn",
-		Position = UDim2.new(0, 0, 0, 0),
-		Size = UDim2.new(0.5, -5, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Parent = wrap,
-	})
-	create("UIListLayout", {
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 10),
-		Parent = left,
-	})
-	local right = create("Frame", {
-		Name = "RightColumn",
-		Position = UDim2.new(0.5, 5, 0, 0),
-		Size = UDim2.new(0.5, -5, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 1,
-		Parent = wrap,
-	})
-	create("UIListLayout", {
-		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 10),
-		Parent = right,
-	})
+
+	local function makeScrollCol(name, pos, size)
+		local col = create("ScrollingFrame", {
+			Name = name,
+			Position = pos,
+			Size = size,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ScrollBarThickness = 2,
+			ScrollBarImageColor3 = Theme.Accent,
+			ScrollBarImageTransparency = 0.5,
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			CanvasSize = UDim2.new(),
+			Parent = wrap,
+		})
+		padding(col, 2, 6, 2, 20)
+		create("UIListLayout", {
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 10),
+			Parent = col,
+		})
+		return col
+	end
+
 	self._columnsWrap = wrap
-	self._leftCol = left
-	self._rightCol = right
+	self._leftCol = makeScrollCol("LeftColumn", UDim2.new(0, 0, 0, 0), UDim2.new(0.5, -5, 1, 0))
+	self._rightCol = makeScrollCol("RightColumn", UDim2.new(0.5, 5, 0, 0), UDim2.new(0.5, -5, 1, 0))
 	self._leftCount = 0
 	self._rightCount = 0
 end
@@ -2840,6 +2844,18 @@ end
 function WindowClass:_revealCards(tab, baseDelay)
 	if tab._revealed then return end
 	tab._revealed = true
+	if tab._columnsWrap then
+		local idx = 0
+		for _, col in ipairs({ tab._leftCol, tab._rightCol }) do
+			for _, ch in ipairs(col:GetChildren()) do
+				if ch:IsA("GuiObject") and not ch:GetAttribute("NoReveal") then
+					revealItem(ch, (baseDelay or 0) + idx * 0.035)
+					idx += 1
+				end
+			end
+		end
+		return
+	end
 	local idx = 0
 	for _, ch in ipairs(tab.List:GetChildren()) do
 		if ch:IsA("GuiObject") and not ch:GetAttribute("NoReveal") then
@@ -3769,6 +3785,7 @@ function WindowClass:Tab(opts, iconArg)
 	end
 
 	local topOff = opts.Desc and 70 or 58
+	tab._topOff = topOff
 	local scroll = create("ScrollingFrame", {
 		Position = UDim2.fromOffset(0, topOff),
 		Size = UDim2.new(1, 0, 1, -topOff),
@@ -3792,6 +3809,7 @@ function WindowClass:Tab(opts, iconArg)
 		BackgroundTransparency = 1,
 		Parent = page,
 	})
+	tab._emptyWrap = emptyWrap
 	local emptyIco = create("ImageLabel", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 0),
@@ -3815,6 +3833,10 @@ function WindowClass:Tab(opts, iconArg)
 	})
 
 	local function checkEmpty()
+		if tab._columnsWrap then
+			emptyWrap.Visible = false
+			return
+		end
 		local count = 0
 		for _, ch in ipairs(scroll:GetChildren()) do
 			if ch:IsA("GuiObject") then count += 1 end
