@@ -2280,7 +2280,7 @@ function TabClass:_ensureColumns()
 			BorderSizePixel = 0,
 			ScrollBarThickness = 2,
 			ScrollBarImageColor3 = Theme.Accent,
-			ScrollBarImageTransparency = 0.5,
+			ScrollBarImageTransparency = 0.82,
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			CanvasSize = UDim2.new(),
 			Parent = wrap,
@@ -2291,6 +2291,8 @@ function TabClass:_ensureColumns()
 			Padding = UDim.new(0, 10),
 			Parent = col,
 		})
+		col.MouseEnter:Connect(function() tween(col, { ScrollBarImageTransparency = 0.35 }, 0.15) end)
+		col.MouseLeave:Connect(function() tween(col, { ScrollBarImageTransparency = 0.82 }, 0.25) end)
 		return col
 	end
 
