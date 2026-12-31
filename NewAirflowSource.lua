@@ -2527,17 +2527,22 @@ function Airflow:Window(opts)
 	local tabList = create("ScrollingFrame", {
 		Name = "Tabs",
 		Position = UDim2.fromOffset(0, 80),
-		Size = UDim2.new(1, 0, 1, -116),
+		Size = UDim2.new(1, 0, 1, -128), -- 12px gap above the footer (was -116)
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ScrollBarThickness = 0,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = Theme.Accent,
+		ScrollBarImageTransparency = 0.82,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(),
 		Parent = sidebar,
 	})
 	win.TabList = tabList
-	padding(tabList, 14, 14, 4, 4)
+	padding(tabList, 14, 16, 4, 8)
 	create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4), Parent = tabList })
+
+	tabList.MouseEnter:Connect(function() tween(tabList, { ScrollBarImageTransparency = 0.35 }, 0.15) end)
+	tabList.MouseLeave:Connect(function() tween(tabList, { ScrollBarImageTransparency = 0.82 }, 0.25) end)
 
 	local indicator = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -2550,6 +2555,17 @@ function Airflow:Window(opts)
 	})
 	corner(indicator, UDim.new(1, 0))
 	win.Indicator = indicator
+
+	tabList:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		if win.CurrentTab and win.CurrentTab._button then
+			local sc = win.Scale.Scale
+			local y = (win.CurrentTab._button.AbsolutePosition.Y - tabList.AbsolutePosition.Y + win.CurrentTab._button.AbsoluteSize.Y / 2) / sc + 80
+			local minY = 84
+			local maxY = 80 + tabList.AbsoluteSize.Y / sc - 4
+			indicator.Visible = (y >= minY and y <= maxY)
+			indicator.Position = UDim2.fromOffset(6, y)
+		end
+	end)
 
 	local footer = create("Frame", {
 		Position = UDim2.new(0, 20, 1, -36),
