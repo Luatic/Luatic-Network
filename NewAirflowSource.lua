@@ -2527,7 +2527,7 @@ function Airflow:Window(opts)
 	local tabList = create("ScrollingFrame", {
 		Name = "Tabs",
 		Position = UDim2.fromOffset(0, 80),
-		Size = UDim2.new(1, 0, 1, -128), -- 12px gap above the footer (was -116)
+		Size = UDim2.new(1, -6, 1, -128), -- pulls scrollbar 6px left of the divider
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 2,
@@ -2538,7 +2538,7 @@ function Airflow:Window(opts)
 		Parent = sidebar,
 	})
 	win.TabList = tabList
-	padding(tabList, 14, 16, 4, 8)
+	padding(tabList, 14, 10, 4, 8) -- reduced right padding from 16 to 10 so button widths stay identical
 	create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4), Parent = tabList })
 
 	tabList.MouseEnter:Connect(function() tween(tabList, { ScrollBarImageTransparency = 0.35 }, 0.15) end)
