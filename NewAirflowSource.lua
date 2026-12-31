@@ -533,7 +533,19 @@ local function safeCall(fn, ...)
 	end
 end
 
-local function createCard(tab, className, height)
+local function registerSearch(owner, card, title, desc, isSection)
+	local tab = owner._tab or owner
+	if not tab._searchItems then return end
+	local text = string.lower(tostring(title or "") .. " " .. tostring(desc or ""))
+	table.insert(tab._searchItems, {
+		Card = card,
+		Text = text,
+		Group = owner._isGroup and owner or nil,
+		IsSection = isSection == true,
+	})
+end
+
+local function createCard(tab, className, height, searchTitle, searchDesc)
 	local props = {
 		Size = UDim2.new(1, 0, 0, height),
 		BackgroundColor3 = Theme.Surface2,
@@ -549,6 +561,7 @@ local function createCard(tab, className, height)
 	table.insert(tab.Window._controls, card)
 	corner(card)
 	local st = stroke(card, Theme.Stroke)
+	registerSearch(tab, card, searchTitle, searchDesc, false)
 	return card, st
 end
 
@@ -652,6 +665,7 @@ function TabClass:Section(text)
 			lbl.Text = string.upper(newText)
 		end,
 	}
+	registerSearch(self, row, text, nil, true)
 	return attachDestroy(handle, row)
 end
 
@@ -704,13 +718,13 @@ function TabClass:Label(opts)
 			end
 		end)
 	end
-
+	registerSearch(self, lbl, opts.Text, nil, false)
 	return handle
 end
 
 function TabClass:Paragraph(opts)
 	opts = normalizeOpts(opts, { Title = "Name" })
-	local card = createCard(self, "Frame", 0)
+	local card = createCard(self, "Frame", 0, opts.Name, opts.Content)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	padding(card, 14, 14, 11, 12)
 	create("UIListLayout", {
@@ -749,7 +763,7 @@ function TabClass:Button(opts)
 	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc" })
 	local isPrimary = opts.Style == "Primary"
 	local h = opts.Desc and RowDescHeight or RowHeight
-	local card, st = createCard(self, "TextButton", h)
+	local card, st = createCard(self, "TextButton", h, opts.Name, opts.Desc)
 	card.ClipsDescendants = true
 
 	if isPrimary then
@@ -816,7 +830,7 @@ end
 function TabClass:Toggle(opts)
 	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc", CurrentValue = "Default", Value = "Default" })
 	local h = opts.Desc and RowDescHeight or RowHeight
-	local card, st = createCard(self, "TextButton", h)
+	local card, st = createCard(self, "TextButton", h, opts.Name, opts.Desc)
 	bindStrokeHover(card, st)
 	local titleLbl = addCardText(card, opts.Name or "Toggle", opts.Desc, 56)
 
@@ -916,7 +930,7 @@ function TabClass:Slider(opts)
 		end
 	end
 
-	local card, st = createCard(self, "Frame", RowDescHeight)
+	local card, st = createCard(self, "Frame", RowDescHeight, opts.Name, opts.Desc)
 	bindStrokeHover(card, st)
 	label({
 		Position = UDim2.fromOffset(14, 12),
@@ -1183,8 +1197,9 @@ function TabClass:Dropdown(opts)
 
 	local multi = opts.Multi == true
 	local options = opts.Options or {}
-	local baseH = opts.Desc and RowDescHeight or RowHeight
-	local card, st = createCard(self, "Frame", baseH)
+	local stacked = self._isGroup == true
+	local baseH = stacked and (opts.Desc and 86 or 68) or (opts.Desc and RowDescHeight or RowHeight)
+	local card, st = createCard(self, "Frame", baseH, opts.Name, opts.Desc)
 	card.ClipsDescendants = true
 	bindStrokeHover(card, st)
 
@@ -1195,32 +1210,70 @@ function TabClass:Dropdown(opts)
 		AutoButtonColor = false,
 		Parent = card,
 	})
-	addCardText(header, opts.Name or "Dropdown", opts.Desc, 180)
 
-	local chip = create("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 0.5, 0),
-		Size = UDim2.fromOffset(0, ChipH),
-		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundColor3 = Theme.Surface,
-		BorderSizePixel = 0,
-		Parent = header,
-	})
-	corner(chip, UDim.new(0, 6))
-	local chipStroke = stroke(chip)
-	padding(chip, 10, 6)
-	create("UISizeConstraint", { MaxSize = Vector2.new(190, ChipH), Parent = chip })
+	local chip, chipStroke, selLbl, chev
+	if stacked then
+		label({
+			Position = UDim2.fromOffset(12, 10),
+			Size = UDim2.new(1, -24, 0, 18),
+			Text = opts.Name or "Dropdown",
+			Parent = header,
+		})
+		if opts.Desc then
+			label({
+				Position = UDim2.fromOffset(12, 28),
+				Size = UDim2.new(1, -24, 0, 16),
+				Text = opts.Desc,
+				TextSize = 12,
+				FontFace = Fonts.Regular,
+				TextColor3 = Theme.Muted,
+				Parent = header,
+			})
+		end
+		chip = create("Frame", {
+			Position = UDim2.new(0, 10, 0, opts.Desc and 48 or 32),
+			Size = UDim2.new(1, -20, 0, ChipH),
+			BackgroundColor3 = Theme.Surface,
+			BorderSizePixel = 0,
+			Parent = header,
+		})
+		corner(chip, UDim.new(0, 6))
+		chipStroke = stroke(chip)
+		selLbl = label({
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.new(1, -30, 1, 0),
+			TextColor3 = Theme.Muted,
+			TextSize = 13,
+			Parent = chip,
+		})
+		chev = createChevron(chip, 1, -8)
+	else
+		addCardText(header, opts.Name or "Dropdown", opts.Desc, 180)
+		chip = create("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.fromOffset(0, ChipH),
+			AutomaticSize = Enum.AutomaticSize.X,
+			BackgroundColor3 = Theme.Surface,
+			BorderSizePixel = 0,
+			Parent = header,
+		})
+		corner(chip, UDim.new(0, 6))
+		chipStroke = stroke(chip)
+		padding(chip, 10, 6)
+		create("UISizeConstraint", { MaxSize = Vector2.new(190, ChipH), Parent = chip })
 
-	local selLbl = label({
-		Size = UDim2.new(0, 0, 1, 0),
-		AutomaticSize = Enum.AutomaticSize.X,
-		TextColor3 = Theme.Muted,
-		TextSize = 13,
-		Parent = chip,
-	})
-	create("UISizeConstraint", { MaxSize = Vector2.new(150, 28), Parent = selLbl })
-	local chev = createChevron(chip, 1, 0)
-	padding(selLbl, 0, 18)
+		selLbl = label({
+			Size = UDim2.new(0, 0, 1, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			TextColor3 = Theme.Muted,
+			TextSize = 13,
+			Parent = chip,
+		})
+		create("UISizeConstraint", { MaxSize = Vector2.new(150, 28), Parent = selLbl })
+		chev = createChevron(chip, 1, 0)
+		padding(selLbl, 0, 18)
+	end
 
 	local list = create("Frame", {
 		Position = UDim2.new(0, 10, 0, baseH),
@@ -1457,68 +1510,113 @@ end
 
 function TabClass:Input(opts)
 	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc", PlaceholderText = "Placeholder", CurrentValue = "Default", Value = "Default" })
-	local h = opts.Desc and RowDescHeight or RowHeight
-	local card, st = createCard(self, "Frame", h)
+	local stacked = self._isGroup == true
+	local h = stacked and (opts.Desc and 86 or 68) or (opts.Desc and RowDescHeight or RowHeight)
+	local card, st = createCard(self, "Frame", h, opts.Name, opts.Desc)
 	bindStrokeHover(card, st)
-	addCardText(card, opts.Name or "Input", opts.Desc, 260)
 
-	local wrap = create("Frame", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -10, 0.5, 0),
-		Size = UDim2.fromOffset(170, 30),
-		BackgroundColor3 = Theme.Surface,
-		BorderSizePixel = 0,
-		ClipsDescendants = true,
-		Parent = card,
-	})
-	corner(wrap, UDim.new(0, 6))
-	local wst = stroke(wrap)
-
-	if opts.Icon then
-		createIcon(wrap, opts.Icon, Theme.Muted, UDim2.new(0, 8, 0.5, 0))
-	end
-
-	local box = create("TextBox", {
-		Position = UDim2.fromOffset(opts.Icon and 30 or 8, 0),
-		Size = UDim2.new(1, opts.Icon and -38 or -16, 1, 0),
-		BackgroundTransparency = 1,
-		Text = opts.Default or "",
-		PlaceholderText = opts.Placeholder or "",
-		PlaceholderColor3 = Theme.Muted,
-		TextColor3 = Theme.Text,
-		TextSize = 14,
-		FontFace = Fonts.Regular,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ClearTextOnFocus = false,
-		ClipsDescendants = true,
-		TextTruncate = Enum.TextTruncate.None,
-		Parent = wrap,
-	})
-
-	local function updateWidth(focused)
-		local extra = opts.Icon and 46 or 24
-		local minW = focused and 180 or 170
-		local targetW = math.clamp(box.TextBounds.X + extra, minW, 245)
-		tween(wrap, { Size = UDim2.fromOffset(targetW, 30) }, 0.18, Enum.EasingStyle.Quint)
-	end
-
-	box:GetPropertyChangedSignal("Text"):Connect(function()
-		updateWidth(box:IsFocused())
-	end)
-	box.Focused:Connect(function()
-		tween(wst, { Color = Theme.StrokeHover }, 0.15)
-		updateWidth(true)
-	end)
-	box.FocusLost:Connect(function(enter)
-		tween(wst, { Color = Theme.Stroke }, 0.15)
-		updateWidth(false)
-		if opts.Numeric and not tonumber(box.Text) then
-			box.Text = ""
-			return
+	local wrap, wst, box
+	if stacked then
+		label({
+			Position = UDim2.fromOffset(12, 10),
+			Size = UDim2.new(1, -24, 0, 18),
+			Text = opts.Name or "Input",
+			Parent = card,
+		})
+		if opts.Desc then
+			label({
+				Position = UDim2.fromOffset(12, 28),
+				Size = UDim2.new(1, -24, 0, 16),
+				Text = opts.Desc,
+				TextSize = 12,
+				FontFace = Fonts.Regular,
+				TextColor3 = Theme.Muted,
+				Parent = card,
+			})
 		end
-		safeCall(opts.Callback, box.Text, enter)
-	end)
-	task.defer(updateWidth, false)
+		wrap = create("Frame", {
+			Position = UDim2.new(0, 10, 0, opts.Desc and 48 or 32),
+			Size = UDim2.new(1, -20, 0, 28),
+			BackgroundColor3 = Theme.Surface,
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			Parent = card,
+		})
+		corner(wrap, UDim.new(0, 6))
+		wst = stroke(wrap)
+		if opts.Icon then
+			createIcon(wrap, opts.Icon, Theme.Muted, UDim2.new(0, 8, 0.5, 0))
+		end
+		box = create("TextBox", {
+			Position = UDim2.fromOffset(opts.Icon and 30 or 10, 0),
+			Size = UDim2.new(1, opts.Icon and -38 or -20, 1, 0),
+			BackgroundTransparency = 1,
+			Text = opts.Default or "",
+			PlaceholderText = opts.Placeholder or "",
+			PlaceholderColor3 = Theme.Muted,
+			TextColor3 = Theme.Text,
+			TextSize = 13,
+			FontFace = Fonts.Regular,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ClearTextOnFocus = false,
+			ClipsDescendants = true,
+			TextTruncate = Enum.TextTruncate.None,
+			Parent = wrap,
+		})
+		box.Focused:Connect(function() tween(wst, { Color = Theme.StrokeHover }, 0.15) end)
+		box.FocusLost:Connect(function(enter)
+			tween(wst, { Color = Theme.Stroke }, 0.15)
+			if opts.Numeric and not tonumber(box.Text) then box.Text = "" return end
+			safeCall(opts.Callback, box.Text, enter)
+		end)
+	else
+		addCardText(card, opts.Name or "Input", opts.Desc, 260)
+		wrap = create("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -10, 0.5, 0),
+			Size = UDim2.fromOffset(170, 30),
+			BackgroundColor3 = Theme.Surface,
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			Parent = card,
+		})
+		corner(wrap, UDim.new(0, 6))
+		wst = stroke(wrap)
+		if opts.Icon then
+			createIcon(wrap, opts.Icon, Theme.Muted, UDim2.new(0, 8, 0.5, 0))
+		end
+		box = create("TextBox", {
+			Position = UDim2.fromOffset(opts.Icon and 30 or 8, 0),
+			Size = UDim2.new(1, opts.Icon and -38 or -16, 1, 0),
+			BackgroundTransparency = 1,
+			Text = opts.Default or "",
+			PlaceholderText = opts.Placeholder or "",
+			PlaceholderColor3 = Theme.Muted,
+			TextColor3 = Theme.Text,
+			TextSize = 14,
+			FontFace = Fonts.Regular,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			ClearTextOnFocus = false,
+			ClipsDescendants = true,
+			TextTruncate = Enum.TextTruncate.None,
+			Parent = wrap,
+		})
+		local function updateWidth(focused)
+			local extra = opts.Icon and 46 or 24
+			local minW = focused and 180 or 170
+			local targetW = math.clamp(box.TextBounds.X + extra, minW, 245)
+			tween(wrap, { Size = UDim2.fromOffset(targetW, 30) }, 0.18, Enum.EasingStyle.Quint)
+		end
+		box:GetPropertyChangedSignal("Text"):Connect(function() updateWidth(box:IsFocused()) end)
+		box.Focused:Connect(function() tween(wst, { Color = Theme.StrokeHover }, 0.15); updateWidth(true) end)
+		box.FocusLost:Connect(function(enter)
+			tween(wst, { Color = Theme.Stroke }, 0.15)
+			updateWidth(false)
+			if opts.Numeric and not tonumber(box.Text) then box.Text = "" return end
+			safeCall(opts.Callback, box.Text, enter)
+		end)
+		task.defer(updateWidth, false)
+	end
 
 	local handle = {
 		Set = function(_, text) box.Text = tostring(text) end,
@@ -1637,7 +1735,7 @@ end
 function TabClass:ColorPicker(opts)
 	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc", Color = "Default", CurrentValue = "Default", Value = "Default" })
 	local baseH = opts.Desc and RowDescHeight or RowHeight
-	local card, st = createCard(self, "Frame", baseH)
+	local card, st = createCard(self, "Frame", baseH, opts.Name, opts.Desc)
 	card.ClipsDescendants = true
 	bindStrokeHover(card, st)
 
@@ -1868,7 +1966,7 @@ function TabClass:Stepper(opts)
 	end
 
 	local h = opts.Desc and RowDescHeight or RowHeight
-	local card, st = createCard(self, "Frame", h)
+	local card, st = createCard(self, "Frame", h, opts.Name, opts.Desc)
 	bindStrokeHover(card, st)
 	addCardText(card, opts.Name or "Stepper", opts.Desc, 150)
 
@@ -1979,7 +2077,7 @@ end
 
 function TabClass:Progress(opts)
 	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc", CurrentValue = "Default", Value = "Default" })
-	local card, st = createCard(self, "Frame", opts.Desc and (RowDescHeight + 10) or (RowHeight + 10))
+	local card, st = createCard(self, "Frame", opts.Desc and (RowDescHeight + 10) or (RowHeight + 10), opts.Name, opts.Desc)
 	bindStrokeHover(card, st)
 	local top = opts.Desc and ((RowDescHeight - 38) / 2 - 2) or 12
 	label({
@@ -2145,6 +2243,140 @@ function TabClass:ConfigManager(opts)
 	})
 	return mgr
 end
+
+local GroupClass = {}
+GroupClass.__index = function(_, k)
+	return GroupClass[k] or TabClass[k]
+end
+
+function GroupClass:_nextOrder()
+	self._order += 1
+	return self._order
+end
+
+function TabClass:_ensureColumns()
+	if self._columnsWrap then return end
+	local wrap = create("Frame", {
+		Name = "ColumnsWrap",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = self:_nextOrder(),
+		Parent = self.List,
+	})
+	local left = create("Frame", {
+		Name = "LeftColumn",
+		Position = UDim2.new(0, 0, 0, 0),
+		Size = UDim2.new(0.5, -5, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Parent = wrap,
+	})
+	create("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+		Parent = left,
+	})
+	local right = create("Frame", {
+		Name = "RightColumn",
+		Position = UDim2.new(0.5, 5, 0, 0),
+		Size = UDim2.new(0.5, -5, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Parent = wrap,
+	})
+	create("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 10),
+		Parent = right,
+	})
+	self._columnsWrap = wrap
+	self._leftCol = left
+	self._rightCol = right
+	self._leftCount = 0
+	self._rightCount = 0
+end
+
+function TabClass:Group(opts)
+	opts = normalizeOpts(opts, { Title = "Name" })
+	self:_ensureColumns()
+
+	local side = opts.Side and string.lower(tostring(opts.Side))
+	local useRight = (side == "right")
+	if side ~= "left" and side ~= "right" then
+		useRight = self._rightCount < self._leftCount
+	end
+	local col = useRight and self._rightCol or self._leftCol
+	if useRight then self._rightCount += 1 else self._leftCount += 1 end
+
+	local box = create("Frame", {
+		Name = opts.Name or "Group",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.Surface,
+		BorderSizePixel = 0,
+		LayoutOrder = useRight and self._rightCount or self._leftCount,
+		Parent = col,
+	})
+	corner(box, UDim.new(0, 10))
+	stroke(box, Theme.Stroke)
+
+	local header = create("Frame", {
+		Size = UDim2.new(1, 0, 0, 38),
+		BackgroundTransparency = 1,
+		Parent = box,
+	})
+	local titleX = 12
+	if opts.Icon then
+		createIcon(header, opts.Icon, Theme.Accent, UDim2.new(0, 12, 0.5, 0))
+		titleX = 34
+	end
+	label({
+		Position = UDim2.fromOffset(titleX, 0),
+		Size = UDim2.new(1, -(titleX + 12), 1, 0),
+		Text = opts.Name or "Group",
+		TextSize = 14,
+		FontFace = Fonts.Bold,
+		Parent = header,
+	})
+	create("Frame", {
+		Position = UDim2.new(0, 10, 0, 38),
+		Size = UDim2.new(1, -20, 0, 1),
+		BackgroundColor3 = Theme.Stroke,
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Parent = box,
+	})
+
+	local innerList = create("Frame", {
+		Position = UDim2.fromOffset(0, 40),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Parent = box,
+	})
+	padding(innerList, 10, 10, 8, 10)
+	create("UIListLayout", {
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 6),
+		Parent = innerList,
+	})
+
+	local grp = setmetatable({
+		Name = opts.Name or "Group",
+		Window = self.Window,
+		List = innerList,
+		_tab = self,
+		_isGroup = true,
+		_order = 0,
+		_box = box,
+	}, GroupClass)
+
+	table.insert(self._groups, grp)
+	return grp
+end
+
+TabClass.CreateGroup = TabClass.Group
 
 TabClass.CreateStepper = TabClass.Stepper
 TabClass.CreateProgress = TabClass.Progress
@@ -2381,6 +2613,44 @@ function Airflow:Window(opts)
 	closeBtn.MouseEnter:Connect(function() tween(closeBtn, { BackgroundTransparency = 0, TextColor3 = Theme.Text }, 0.15) end)
 	closeBtn.MouseLeave:Connect(function() tween(closeBtn, { BackgroundTransparency = 1, TextColor3 = Theme.Muted }, 0.2) end)
 	closeBtn.MouseButton1Click:Connect(function() win:Toggle(false) end)
+
+	local searchWrap = create("Frame", {
+ 	AnchorPoint = Vector2.new(1, 0),
+ 	Position = UDim2.new(1, -54, 0, 14),
+ 	Size = UDim2.fromOffset(190, 32),
+ 	BackgroundColor3 = Theme.Surface2,
+ 	BorderSizePixel = 0,
+ 	ZIndex = 5,
+ 	Parent = content,
+ })
+ corner(searchWrap, UDim.new(0, 8))
+ local searchSt = stroke(searchWrap, Theme.Stroke)
+ createIcon(searchWrap, "search", Theme.Muted, UDim2.new(0, 10, 0.5, 0))
+ local globalSearchBox = create("TextBox", {
+ 	Position = UDim2.fromOffset(32, 0),
+ 	Size = UDim2.new(1, -40, 1, 0),
+ 	BackgroundTransparency = 1,
+ 	Text = "",
+ 	PlaceholderText = "Search features",
+ 	PlaceholderColor3 = Theme.Muted,
+ 	TextColor3 = Theme.Text,
+ 	TextSize = 13,
+ 	FontFace = Fonts.Regular,
+ 	TextXAlignment = Enum.TextXAlignment.Left,
+ 	ClearTextOnFocus = false,
+ 	ClipsDescendants = true,
+ 	ZIndex = 6,
+ 	Parent = searchWrap,
+ })
+ table.insert(win._controls, searchWrap)
+ win._searchWrap = searchWrap
+ win._searchQuery = ""
+
+ globalSearchBox.Focused:Connect(function() tween(searchSt, { Color = Theme.StrokeHover }, 0.15) end)
+ globalSearchBox.FocusLost:Connect(function() tween(searchSt, { Color = Theme.Stroke }, 0.15) end)
+ globalSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+ 	win:_applySearch(globalSearchBox.Text)
+ end)
 
 	local notifyHolder = create("Frame", {
 		Name = "Notifications",
@@ -3430,7 +3700,7 @@ function WindowClass:Tab(opts, iconArg)
 	if iconArg ~= nil and opts.Icon == nil then
 		opts.Icon = iconArg
 	end
-	local tab = setmetatable({ Name = opts.Name or "Tab", Window = self, _order = 0 }, TabClass)
+	local tab = setmetatable({ Name = opts.Name or "Tab", Window = self, _order = 0, _groups = {}, _searchItems = {} }, TabClass)
 
 	local btn = create("TextButton", {
 		Size = UDim2.new(1, 0, 0, 38),
@@ -3481,7 +3751,7 @@ function WindowClass:Tab(opts, iconArg)
 
 	label({
 		Position = UDim2.fromOffset(24, 20),
-		Size = UDim2.new(1, -72, 0, 24),
+		Size = UDim2.new(1, -260, 0, 24),
 		Text = tab.Name,
 		TextSize = 22,
 		Parent = page,
@@ -3489,7 +3759,7 @@ function WindowClass:Tab(opts, iconArg)
 	if opts.Desc then
 		label({
 			Position = UDim2.fromOffset(24, 44),
-			Size = UDim2.new(1, -72, 0, 16),
+			Size = UDim2.new(1, -260, 0, 16),
 			Text = opts.Desc,
 			TextSize = 13,
 			FontFace = Fonts.Regular,
@@ -3790,6 +4060,54 @@ function WindowClass:_placeIndicator(tab)
 	tween(ind, { Position = UDim2.fromOffset(6, y), Size = UDim2.fromOffset(3, 18) }, 0.35, Enum.EasingStyle.Back)
 end
 
+function WindowClass:_applySearch(rawQuery)
+	local q = string.lower((rawQuery or ""):match("^%s*(.-)%s*$"))
+	self._searchQuery = q
+
+	for _, tab in ipairs(self.Tabs) do
+		if tab ~= self.Home then
+			local matchCount = 0
+			if q == "" then
+				for _, item in ipairs(tab._searchItems or {}) do
+					if item.Card and item.Card.Parent then item.Card.Visible = true end
+				end
+				for _, grp in ipairs(tab._groups or {}) do
+					if grp._box and grp._box.Parent then grp._box.Visible = true end
+				end
+				matchCount = 1
+			else
+				local groupHasMatch = {}
+				for _, grp in ipairs(tab._groups or {}) do
+					if string.lower(grp.Name or ""):find(q, 1, true) then
+						groupHasMatch[grp] = "all"
+						matchCount += 1
+					end
+				end
+				for _, item in ipairs(tab._searchItems or {}) do
+					if item.Card and item.Card.Parent then
+						local forceShow = item.Group and groupHasMatch[item.Group] == "all"
+						local matches = (not item.IsSection) and (item.Text:find(q, 1, true) ~= nil)
+						item.Card.Visible = forceShow or matches
+						if matches then
+							matchCount += 1
+							if item.Group then groupHasMatch[item.Group] = true end
+						end
+					end
+				end
+				for _, grp in ipairs(tab._groups or {}) do
+					if grp._box and grp._box.Parent then
+						grp._box.Visible = groupHasMatch[grp] ~= nil
+					end
+				end
+			end
+
+			local alpha = (tab == self.CurrentTab or q == "" or matchCount > 0) and 0 or 0.55
+			tween(tab._label, { TextTransparency = alpha }, 0.15)
+			if tab._icon then tween(tab._icon, { ImageTransparency = alpha }, 0.15) end
+		end
+	end
+end
+
 function WindowClass:SelectTab(tab)
 	if self.CurrentTab == tab then return end
 	local prev = self.CurrentTab
@@ -3810,6 +4128,15 @@ function WindowClass:SelectTab(tab)
 	tween(tab._label, { TextColor3 = Theme.Text }, 0.2)
 	if tab._icon then tween(tab._icon, { ImageColor3 = Theme.Accent }, 0.2) end
 	self:_placeIndicator(tab)
+	if self._searchWrap then
+		self._searchWrap.Visible = (tab ~= self.Home)
+	end
+	if self._searchQuery and self._searchQuery ~= "" then
+		self:_applySearch(self._searchQuery)
+	else
+		tween(tab._label, { TextTransparency = 0 }, 0.15)
+		if tab._icon then tween(tab._icon, { ImageTransparency = 0 }, 0.15) end
+	end
 	local np = tab._page
 	np.Position = UDim2.fromOffset(0, 14)
 	np.Visible = true
