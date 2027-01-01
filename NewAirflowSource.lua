@@ -1187,6 +1187,245 @@ function TabClass:Slider(opts)
 	return attachDestroy(handle, card, opts, conns)
 end
 
+function TabClass:ToggleSlider(opts)
+	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc", CurrentValue = "Default", Value = "Default", Increment = "Step" })
+	local minV = opts.Min or 0
+	local maxV = opts.Max or 100
+	local step = opts.Step or 1
+	local suffix = opts.Suffix or ""
+	local decimals = 0
+	do
+		local s = tostring(step)
+		local dot = s:find("%.")
+		if dot then decimals = #s - dot end
+	end
+
+	local card, st = createCard(self, "Frame", RowDescHeight, opts.Name, opts.Desc)
+	bindStrokeHover(card, st)
+	local titleLbl = label({
+		Position = UDim2.fromOffset(14, 12),
+		Size = UDim2.new(1, -165, 0, 18),
+		Text = opts.Name or "ToggleSlider",
+		Parent = card,
+	})
+
+	-- Toggle switch (top-right)
+	local togTrack = create("TextButton", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 11),
+		Size = UDim2.fromOffset(36, 20),
+		BackgroundColor3 = Theme.Surface3,
+		BorderSizePixel = 0,
+		Text = "",
+		AutoButtonColor = false,
+		Parent = card,
+	})
+	corner(togTrack, UDim.new(1, 0))
+	stroke(togTrack, Theme.Stroke)
+
+	local knob = create("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.fromOffset(14, 14),
+		BackgroundColor3 = Theme.Muted,
+		BorderSizePixel = 0,
+		Parent = togTrack,
+	})
+	corner(knob, UDim.new(1, 0))
+
+	-- Value chip (left of toggle)
+	local chip = create("Frame", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -56, 0, 9),
+		Size = UDim2.fromOffset(40, 24),
+		BackgroundColor3 = Theme.Surface,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Parent = card,
+	})
+	corner(chip, UDim.new(0, 6))
+	local chipStroke = stroke(chip)
+
+	local valLbl = label({
+		Size = UDim2.new(1, 0, 1, 0),
+		TextSize = 13,
+		TextColor3 = Theme.Accent,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextTruncate = Enum.TextTruncate.None,
+		Parent = chip,
+	})
+
+	local box = create("TextBox", {
+		Position = UDim2.fromOffset(9, 0),
+		Size = UDim2.new(1, -18, 1, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextColor3 = Theme.Text,
+		TextSize = 13,
+		FontFace = Fonts.Medium,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+		Visible = false,
+		Parent = chip,
+	})
+
+	local chipBtn = create("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 2,
+		Parent = chip,
+	})
+
+	local track = create("Frame", {
+		Position = UDim2.new(0, 14, 0, RowDescHeight - 18),
+		Size = UDim2.new(1, -28, 0, 4),
+		BackgroundColor3 = Theme.Surface3,
+		BorderSizePixel = 0,
+		Parent = card,
+	})
+	corner(track, UDim.new(1, 0))
+
+	local fill = create("Frame", {
+		Size = UDim2.new(0, 0, 1, 0),
+		BackgroundColor3 = Theme.Accent,
+		BorderSizePixel = 0,
+		Parent = track,
+	})
+	corner(fill, UDim.new(1, 0))
+
+	local thumb = create("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = Theme.Accent,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+		Parent = track,
+	})
+	corner(thumb, UDim.new(1, 0))
+
+	local hit = create("TextButton", {
+		Position = UDim2.new(0, 8, 0, RowDescHeight - 31),
+		Size = UDim2.new(1, -16, 0, 28),
+		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 4,
+		Parent = card,
+	})
+
+	local handle = {
+		Value = math.clamp(opts.Default or minV, minV, maxV),
+		Enabled = opts.Enabled == true,
+	}
+	local dragging = false
+	local dimTitle = Theme.Muted:Lerp(Theme.Text, 0.35)
+
+	local function snap(v) return math.clamp(math.floor(v / step + 0.5) * step, minV, maxV) end
+	local function frac() return (maxV - minV == 0) and 0 or (handle.Value - minV) / (maxV - minV) end
+
+	local function resizeChip()
+		local w = math.clamp(valLbl.TextBounds.X + 18, 36, 110)
+		tween(chip, { Size = UDim2.fromOffset(w, 24) }, 0.18)
+	end
+	valLbl:GetPropertyChangedSignal("TextBounds"):Connect(resizeChip)
+
+	local function renderToggle(anim)
+		local on = handle.Enabled
+		local dur = anim and 0.2 or 0
+		tween(titleLbl, { TextColor3 = on and Theme.Text or dimTitle }, dur)
+		tween(togTrack, { BackgroundColor3 = on and Theme.Accent or Theme.Surface3 }, dur)
+		tween(knob, {
+			Position = on and UDim2.new(0, 19, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
+			BackgroundColor3 = on and Theme.AccentDark or Theme.Muted,
+		}, dur, Enum.EasingStyle.Quint)
+		tween(fill, { BackgroundColor3 = on and Theme.Accent or Theme.Muted }, dur)
+		tween(thumb, { BackgroundColor3 = on and Theme.Accent or Theme.Muted }, dur)
+	end
+
+	local function renderSlider(dur)
+		local f = frac()
+		tween(fill, { Size = UDim2.new(f, 0, 1, 0) }, dur, Enum.EasingStyle.Linear)
+		tween(thumb, { Position = UDim2.new(f, 0, 0.5, 0) }, dur, Enum.EasingStyle.Linear)
+		valLbl.Text = string.format("%." .. decimals .. "f", handle.Value) .. suffix
+	end
+
+	function handle:Set(v, skipCb)
+		v = snap(tonumber(v) or minV)
+		handle.Value = v
+		renderSlider(dragging and 0.05 or 0.18)
+		if not skipCb then safeCall(opts.Callback, handle.Value, handle.Enabled) end
+	end
+
+	function handle:SetEnabled(en, skipCb)
+		en = en == true
+		if en == handle.Enabled then return end
+		handle.Enabled = en
+		renderToggle(true)
+		if not skipCb then safeCall(opts.Callback, handle.Value, handle.Enabled) end
+	end
+
+	function handle:Get() return handle.Value end
+	function handle:IsEnabled() return handle.Enabled end
+
+	togTrack.MouseButton1Click:Connect(function()
+		handle:SetEnabled(not handle.Enabled)
+	end)
+
+	chipBtn.MouseButton1Click:Connect(function()
+		box.Text = string.format("%." .. decimals .. "f", handle.Value)
+		valLbl.Visible = false
+		box.Visible = true
+		chipBtn.Visible = false
+		tween(chipStroke, { Color = Theme.StrokeHover }, 0.12)
+		box:CaptureFocus()
+	end)
+	box.FocusLost:Connect(function()
+		local num = tonumber(box.Text)
+		box.Visible = false
+		valLbl.Visible = true
+		chipBtn.Visible = true
+		tween(chipStroke, { Color = Theme.Stroke }, 0.2)
+		if num then handle:Set(num) end
+	end)
+
+	local function updateFromX(x)
+		local f = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+		handle:Set(minV + (maxV - minV) * f)
+	end
+
+	hit.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			tween(thumb, { Size = UDim2.fromOffset(16, 16) }, 0.15, Enum.EasingStyle.Back)
+			updateFromX(getMousePos().X)
+		end
+	end)
+
+	local conns = {}
+	table.insert(conns, UserInputService.InputChanged:Connect(function(inp)
+		if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			updateFromX(getMousePos().X)
+		end
+	end))
+	table.insert(conns, UserInputService.InputEnded:Connect(function(inp)
+		if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+			dragging = false
+			tween(thumb, { Size = UDim2.fromOffset(12, 12) }, 0.2)
+		end
+	end))
+	for _, c in ipairs(conns) do table.insert(self.Window._connections, c) end
+
+	handle.Value = snap(handle.Value)
+	renderToggle(false)
+	renderSlider(0)
+	task.defer(resizeChip)
+	registerFlag(opts, handle, self, "ToggleSlider")
+	return attachDestroy(handle, card, opts, conns)
+end
+
 function TabClass:Dropdown(opts)
 	opts = normalizeOpts(opts, { Title = "Name", Description = "Desc", CurrentOption = "Default", Value = "Default", MultipleOptions = "Multi", Values = "Options" })
 	if opts.Multi and type(opts.Default) ~= "table" and opts.Default ~= nil then
@@ -2368,7 +2607,7 @@ function TabClass:Group(opts)
 		Parent = box,
 	})
 	padding(innerList, 10, 10, 8, 10)
-	create("UIListLayout", {
+	local innerLayout = create("UIListLayout", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 6),
 		Parent = innerList,
@@ -2385,25 +2624,50 @@ function TabClass:Group(opts)
 		Collapsed = false,
 	}, GroupClass)
 
+	local animToken = 0
 	function grp:SetCollapsed(collapsed, instant)
 		if not collapsible then return end
 		collapsed = collapsed == true
+		if grp.Collapsed == collapsed and not instant then return end
 		grp.Collapsed = collapsed
+		animToken += 1
+		local tok = animToken
 		if chev then chev:Set(not collapsed) end
+
 		if collapsed then
-			divider.Visible = false
-			innerList.Visible = false
+			local curH = math.max(38, 40 + innerLayout.AbsoluteContentSize.Y + 18)
 			box.AutomaticSize = Enum.AutomaticSize.None
 			if instant then
 				box.Size = UDim2.new(1, 0, 0, 38)
+				divider.Visible = false
+				innerList.Visible = false
 			else
-				tween(box, { Size = UDim2.new(1, 0, 0, 38) }, 0.22, Enum.EasingStyle.Quint)
+				box.Size = UDim2.new(1, 0, 0, curH)
+				tween(box, { Size = UDim2.new(1, 0, 0, 38) }, 0.26, Enum.EasingStyle.Quint)
+				task.delay(0.26, function()
+					if animToken == tok and grp.Collapsed then
+						divider.Visible = false
+						innerList.Visible = false
+					end
+				end)
 			end
 		else
 			divider.Visible = true
 			innerList.Visible = true
-			box.Size = UDim2.new(1, 0, 0, 38)
-			box.AutomaticSize = Enum.AutomaticSize.Y
+			local targetH = math.max(38, 40 + innerLayout.AbsoluteContentSize.Y + 18)
+			if instant then
+				box.Size = UDim2.new(1, 0, 0, 38)
+				box.AutomaticSize = Enum.AutomaticSize.Y
+			else
+				box.AutomaticSize = Enum.AutomaticSize.None
+				box.Size = UDim2.new(1, 0, 0, 38)
+				tween(box, { Size = UDim2.new(1, 0, 0, targetH) }, 0.28, Enum.EasingStyle.Quint)
+				task.delay(0.28, function()
+					if animToken == tok and not grp.Collapsed then
+						box.AutomaticSize = Enum.AutomaticSize.Y
+					end
+				end)
+			end
 		end
 	end
 
@@ -3297,6 +3561,8 @@ local function serializeFlag(h)
 		return { Type = t, Value = v and v.Name or nil }
 	elseif t == "ColorPicker" then
 		return { Type = t, Value = { v.R, v.G, v.B } }
+	elseif t == "ToggleSlider" then
+		return { Type = t, Value = { Enabled = h.Enabled, Value = v } }
 	end
 	return { Type = t, Value = v }
 end
@@ -3308,6 +3574,11 @@ local function applyFlag(h, data, skipCb)
 	elseif t == "ColorPicker" then
 		if type(v) == "table" then
 			h:Set(Color3.new(v[1], v[2], v[3]), skipCb)
+		end
+	elseif t == "ToggleSlider" then
+		if type(v) == "table" then
+			if v.Value ~= nil then h:Set(v.Value, skipCb) end
+			if v.Enabled ~= nil then h:SetEnabled(v.Enabled, skipCb) end
 		end
 	elseif v ~= nil then
 		h:Set(v, skipCb)
@@ -4182,7 +4453,11 @@ function WindowClass:_applySearch(rawQuery)
 				end
 				for _, grp in ipairs(tab._groups or {}) do
 					if grp._box and grp._box.Parent then
-						grp._box.Visible = groupHasMatch[grp] ~= nil
+						local vis = groupHasMatch[grp] ~= nil
+						grp._box.Visible = vis
+						if vis and grp.Collapsed and grp.SetCollapsed then
+							grp:SetCollapsed(false)
+						end
 					end
 				end
 			end
