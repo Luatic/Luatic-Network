@@ -2317,19 +2317,23 @@ function TabClass:Group(opts)
 
 	local box = create("Frame", {
 		Name = opts.Name or "Group",
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, 0, 0, 38),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Surface,
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		LayoutOrder = useRight and self._rightCount or self._leftCount,
 		Parent = col,
 	})
 	corner(box, UDim.new(0, 10))
 	stroke(box, Theme.Stroke)
 
-	local header = create("Frame", {
+	local collapsible = opts.Collapsible ~= false
+	local header = create("TextButton", {
 		Size = UDim2.new(1, 0, 0, 38),
 		BackgroundTransparency = 1,
+		Text = "",
+		AutoButtonColor = false,
 		Parent = box,
 	})
 	local titleX = 12
@@ -2339,13 +2343,15 @@ function TabClass:Group(opts)
 	end
 	label({
 		Position = UDim2.fromOffset(titleX, 0),
-		Size = UDim2.new(1, -(titleX + 12), 1, 0),
+		Size = UDim2.new(1, -(titleX + (collapsible and 34 or 12)), 1, 0),
 		Text = opts.Name or "Group",
 		TextSize = 14,
 		FontFace = Fonts.Bold,
 		Parent = header,
 	})
-	create("Frame", {
+	local chev = collapsible and createChevron(header, 1, -12) or nil
+
+	local divider = create("Frame", {
 		Position = UDim2.new(0, 10, 0, 38),
 		Size = UDim2.new(1, -20, 0, 1),
 		BackgroundColor3 = Theme.Stroke,
@@ -2376,7 +2382,41 @@ function TabClass:Group(opts)
 		_isGroup = true,
 		_order = 0,
 		_box = box,
+		Collapsed = false,
 	}, GroupClass)
+
+	function grp:SetCollapsed(collapsed, instant)
+		if not collapsible then return end
+		collapsed = collapsed == true
+		grp.Collapsed = collapsed
+		if chev then chev:Set(not collapsed) end
+		if collapsed then
+			divider.Visible = false
+			innerList.Visible = false
+			box.AutomaticSize = Enum.AutomaticSize.None
+			if instant then
+				box.Size = UDim2.new(1, 0, 0, 38)
+			else
+				tween(box, { Size = UDim2.new(1, 0, 0, 38) }, 0.22, Enum.EasingStyle.Quint)
+			end
+		else
+			divider.Visible = true
+			innerList.Visible = true
+			box.Size = UDim2.new(1, 0, 0, 38)
+			box.AutomaticSize = Enum.AutomaticSize.Y
+		end
+	end
+
+	if collapsible then
+		header.MouseButton1Click:Connect(function()
+			grp:SetCollapsed(not grp.Collapsed)
+		end)
+		if opts.Collapsed then
+			grp:SetCollapsed(true, true)
+		else
+			chev:Set(true)
+		end
+	end
 
 	table.insert(self._groups, grp)
 	return grp
@@ -2544,6 +2584,15 @@ function Airflow:Window(opts)
 	tabList.MouseEnter:Connect(function() tween(tabList, { ScrollBarImageTransparency = 0.35 }, 0.15) end)
 	tabList.MouseLeave:Connect(function() tween(tabList, { ScrollBarImageTransparency = 0.82 }, 0.25) end)
 
+	local indClip = create("Frame", {
+		Name = "IndicatorClip",
+		Position = UDim2.fromOffset(0, 80),
+		Size = UDim2.new(0, 16, 1, -128),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Parent = sidebar,
+	})
+
 	local indicator = create("Frame", {
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.fromOffset(6, 0),
@@ -2551,7 +2600,7 @@ function Airflow:Window(opts)
 		BackgroundColor3 = Theme.Accent,
 		BorderSizePixel = 0,
 		Visible = false,
-		Parent = sidebar,
+		Parent = indClip,
 	})
 	corner(indicator, UDim.new(1, 0))
 	win.Indicator = indicator
@@ -2559,10 +2608,7 @@ function Airflow:Window(opts)
 	tabList:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		if win.CurrentTab and win.CurrentTab._button then
 			local sc = win.Scale.Scale
-			local y = (win.CurrentTab._button.AbsolutePosition.Y - tabList.AbsolutePosition.Y + win.CurrentTab._button.AbsoluteSize.Y / 2) / sc + 80
-			local minY = 84
-			local maxY = 80 + tabList.AbsoluteSize.Y / sc - 4
-			indicator.Visible = (y >= minY and y <= maxY)
+			local y = (win.CurrentTab._button.AbsolutePosition.Y - tabList.AbsolutePosition.Y + win.CurrentTab._button.AbsoluteSize.Y / 2) / sc
 			indicator.Position = UDim2.fromOffset(6, y)
 		end
 	end)
@@ -4091,7 +4137,7 @@ end
 function WindowClass:_placeIndicator(tab)
 	local ind = self.Indicator
 	local sc = self.Scale.Scale
-	local y = (tab._button.AbsolutePosition.Y - self.TabList.AbsolutePosition.Y + tab._button.AbsoluteSize.Y / 2) / sc + self.TabList.Position.Y.Offset
+	local y = (tab._button.AbsolutePosition.Y - self.TabList.AbsolutePosition.Y + tab._button.AbsoluteSize.Y / 2) / sc
 	if not ind.Visible then
 		ind.Visible = true
 		ind.Position = UDim2.fromOffset(6, y)
