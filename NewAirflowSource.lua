@@ -2700,6 +2700,7 @@ TabClass.CreateParagraph = TabClass.Paragraph
 TabClass.CreateButton = TabClass.Button
 TabClass.CreateToggle = TabClass.Toggle
 TabClass.CreateSlider = TabClass.Slider
+TabClass.CreateToggleSlider = TabClass.ToggleSlider
 TabClass.CreateDropdown = TabClass.Dropdown
 TabClass.CreateInput = TabClass.Input
 TabClass.CreateKeybind = TabClass.Keybind
